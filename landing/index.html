@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Skill Manager：macOS AI Skill 管理、笔记与文件暂存</title>
+    <title>Skill Manager：在 Mac 管理 Claude Code Skills 的 AI Agent Skill Manager</title>
     <meta
       name="description"
-      content="Skill Manager 是本地优先的 macOS AI 工作区：统一查找 Codex、Claude、ChatGPT 与 Cursor Skill，快速记录 Markdown 笔记、暂存文件并复制正确的 Skill 引用。"
+      content="Skill Manager 是本地优先的 claude code skills manager：在 Mac 上统一管理 Claude Code、Codex、Cursor、ChatGPT 的 AI agent skill，查找并定位 Claude Code skills 存放位置，记录临时上下文笔记、暂存文件并复制正确的 Skill 引用。"
     />
-    <meta name="keywords" content="Skill Manager, AI Skill 管理, macOS, Codex, Claude, ChatGPT, Cursor, SwiftUI, 本地优先" />
+    <meta name="keywords" content="claude code skills manager, manage claude skills mac, codex skills, cursor skills manager, where are claude code skills stored, ai agent skill library, Skill Manager, macOS, SwiftUI, 本地优先" />
     <meta name="author" content="李明华" />
     <meta name="theme-color" content="#0b0b0d" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
@@ -156,10 +156,10 @@
       <section class="hero" id="top" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="system-line"><span></span> LOCAL-FIRST / macOS / OPEN SOURCE</p>
-          <h1 id="hero-title">把 AI Skill、笔记和文件，<em>收进 Mac 刘海。</em></h1>
+          <h1 id="hero-title">在 Mac 上管理 AI 编程助手的 Skill，<em>收进刘海工作区。</em></h1>
           <p class="hero-lead">
-            在 Codex、Claude、ChatGPT、Cursor 与 Finder 之间工作时，Skill Manager
-            让可复用 Skill、临时上下文和正在使用的文件始终离当前任务一步之遥。
+            Skill Manager 是本地优先的 AI agent skill 管理工具：在 Codex、Claude Code、ChatGPT、Cursor
+            与 Finder 之间工作时，统一查找与管理可复用 Skill，让临时上下文和正在使用的文件始终离当前任务一步之遥。
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="https://github.com/LiMingHuaGit/skillManger" target="_blank" rel="noopener noreferrer">
@@ -301,6 +301,22 @@
         <div class="faq-heading"><p>05 / FAQ</p><h2 id="faq-title">常见问题</h2></div>
         <div class="faq-list">
           <details open>
+            <summary>如何管理 Claude Code / Codex / Cursor 的 Skill？<span>+</span></summary>
+            <p>用 Skill Manager 在 Mac 上统一索引本地、系统、项目与插件提供的 Skill，一个入口即可按名称、平台或路径查找 Claude Code、Codex、Cursor 的 Skill，并为对应工具复制正确的 mention 或 prompt 引用。</p>
+          </details>
+          <details>
+            <summary>Claude Code 的 skills 存在哪里，怎么统一管理？<span>+</span></summary>
+            <p>Claude Code 的 Skill 通常分散在用户目录、系统 Skill 目录以及各个项目和插件中。Skill Manager 会扫描这些来源并汇总成一个可搜索的本地目录，标注来源、重复项与健康状态，省去手工翻找路径。</p>
+          </details>
+          <details>
+            <summary>Skill Manager 是什么、如何获取？<span>+</span></summary>
+            <p>Skill Manager 是一款本地优先的 macOS（SwiftUI）工具，面向 Codex、Claude Code、ChatGPT、Cursor 等 AI 编程助手。项目开源，当前仅提供源码构建：从 GitHub 克隆后用 Xcode 构建，或运行仓库脚本制作本地 DMG，暂无预编译 Release 下载。</p>
+          </details>
+          <details>
+            <summary>除了 Skill，还能管理什么？<span>+</span></summary>
+            <p>除了 Skill 库，Skill Manager 还能在当前任务附近记录 Markdown 临时上下文笔记，并把待分析或待上传的文件拖入暂存区保留，方便在 Finder、代码与聊天之间来回移动。</p>
+          </details>
+          <details>
             <summary>Skill Manager 会上传我的 Skill、笔记或文件吗？<span>+</span></summary>
             <p>不会。产品采用本地优先设计，Skill 索引、临时笔记、复制模板和文件暂存工作流都在 Mac 本地完成。</p>
           </details>
