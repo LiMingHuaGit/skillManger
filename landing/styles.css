@@ -100,7 +100,7 @@ img { max-width: 100%; display: block; }
 .demo-copy h3 { margin: 0; font-size: clamp(1.8rem, 3.2vw, 3.2rem); line-height: 1.02; letter-spacing: -.045em; }
 .demo-copy > p:last-child { margin: 1.4rem 0 0; color: var(--muted); font-size: .98rem; line-height: 1.7; }
 .demo-media { min-width: 0; display: grid; place-items: center; padding: clamp(2rem, 5vw, 5rem); background: var(--ink); overflow: hidden; }
-.demo-media img { width: min(100%, 620px); height: auto; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 28px 70px rgba(0,0,0,.36); image-rendering: auto; }
+.demo-media img, .demo-media video { width: min(100%, 620px); display: block; height: auto; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 28px 70px rgba(0,0,0,.36); image-rendering: auto; }
 
 .features { max-width: none; background: var(--ink); color: var(--white); }
 .features > * { max-width: calc(var(--max) - 5rem); margin-inline: auto; }
@@ -212,3 +212,10 @@ footer span { color: var(--muted); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.install-facts { margin: 2rem 0 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.install-facts div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1rem; padding: .85rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.install-facts dt { margin: 0; font: 700 .72rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }
+.install-facts dd { margin: 0; font-size: .95rem; line-height: 1.6; }
+.install-facts code { font-size: .85em; }
+.install-facts a { text-decoration: underline; }
