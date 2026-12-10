@@ -239,3 +239,9 @@ skill-manager-notes panel open --json
 ```
 
 Use `get` before `update` or `delete`; UUIDs are more stable than indexes. After a connection failure, inspect state before retrying a write. Shelf remove/clear only removes references, never original files. Keep the app at the installed CLI's target location.
+
+## Blocked skills and notch details
+
+Use the list context menu or the eye-slash action in a skill’s details to block it. Blocked skills are saved locally and excluded from the library, favorites, recent items, plugin skill lists, and the notch. The **Blocked** sidebar section lets you review and unblock them without deleting their files or losing favorites.
+
+Each notch skill row has a **Show details in library** button beside Copy. It opens the main window, clears conflicting library filters, selects that skill, and collapses the notch.

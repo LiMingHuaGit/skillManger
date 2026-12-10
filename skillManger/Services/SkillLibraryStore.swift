@@ -11,6 +11,7 @@ import OSLog
 
 protocol SkillPreferencesStoring: AnyObject {
     var favoriteSkillIDs: [String] { get set }
+    var blockedSkillIDs: [String] { get set }
     var usageEvents: [UsageEvent] { get set }
     var templates: [PlatformTemplate] { get set }
     var roots: [SkillRoot] { get set }
@@ -20,6 +21,7 @@ protocol SkillPreferencesStoring: AnyObject {
 
 final class InMemorySkillPreferences: SkillPreferencesStoring {
     var favoriteSkillIDs: [String] = []
+    var blockedSkillIDs: [String] = []
     var usageEvents: [UsageEvent] = []
     var templates: [PlatformTemplate] = PlatformTemplate.builtIns
     var roots: [SkillRoot] = []
@@ -39,6 +41,11 @@ final class UserDefaultsSkillPreferences: SkillPreferencesStoring {
     var favoriteSkillIDs: [String] {
         get { defaults.stringArray(forKey: "favoriteSkillIDs") ?? [] }
         set { defaults.set(newValue, forKey: "favoriteSkillIDs") }
+    }
+
+    var blockedSkillIDs: [String] {
+        get { defaults.stringArray(forKey: "blockedSkillIDs") ?? [] }
+        set { defaults.set(newValue, forKey: "blockedSkillIDs") }
     }
 
     var usageEvents: [UsageEvent] {
@@ -95,6 +102,7 @@ final class SkillLibraryStore: ObservableObject {
     @Published var selectedFilter: SkillLibraryFilter = .all
     @Published var sortMode: SkillSortMode = .relevance
     @Published var selectedSkillID: Skill.ID?
+    @Published private(set) var detailNavigationRequest: UUID?
     @Published var lastCopiedText: String?
     @Published var toastMessage: String?
 
@@ -147,11 +155,39 @@ final class SkillLibraryStore: ObservableObject {
 
     var selectedSkill: Skill? {
         guard let selectedSkillID else { return visibleSkills.first }
-        return skills.first { $0.id == selectedSkillID } ?? visibleSkills.first
+        return visibleSkills.first { $0.id == selectedSkillID } ?? visibleSkills.first
     }
 
     var favoriteSkillIDs: Set<String> {
         Set(preferences.favoriteSkillIDs)
+    }
+
+    var blockedSkillIDs: Set<String> { Set(preferences.blockedSkillIDs) }
+
+    var blockedSkills: [Skill] { sort(skills.filter { blockedSkillIDs.contains($0.id) }) }
+
+    func toggleBlocked(skillID: Skill.ID) {
+        objectWillChange.send()
+        var ids = preferences.blockedSkillIDs
+        if ids.contains(skillID) { ids.removeAll { $0 == skillID } }
+        else { ids.append(skillID) }
+        preferences.blockedSkillIDs = ids
+        if selectedSkillID == skillID { selectedSkillID = visibleSkills.first?.id }
+    }
+
+    @discardableResult
+    func prepareSkillDetails(_ skillID: Skill.ID) -> Bool {
+        guard let skill = skills.first(where: { $0.id == skillID }),
+              !blockedSkillIDs.contains(skillID) else { return false }
+        searchText = ""
+        selectedCategory = nil
+        selectedOrigin = nil
+        selectedGroup = nil
+        selectedFilter = .all
+        if skill.sourceType == .system { showSystemSkills = true }
+        selectedSkillID = skillID
+        detailNavigationRequest = UUID()
+        return true
     }
 
     var recentSkillIDs: [String] {
@@ -159,7 +195,7 @@ final class SkillLibraryStore: ObservableObject {
         return preferences.usageEvents
             .sorted { $0.copiedAt > $1.copiedAt }
             .compactMap { event in
-                guard seen.contains(event.skillID) == false else { return nil }
+                guard seen.contains(event.skillID) == false, !blockedSkillIDs.contains(event.skillID) else { return nil }
                 seen.insert(event.skillID)
                 return event.skillID
             }
@@ -167,10 +203,10 @@ final class SkillLibraryStore: ObservableObject {
 
     var visibleSkills: [Skill] {
         let startedAt = PerformanceDiagnostics.start()
-        var candidates = visibleSkillCandidates
+        var candidates = selectedFilter == .blocked ? blockedSkills : visibleSkillCandidates
 
         switch selectedFilter {
-        case .all:
+        case .all, .blocked:
             break
         case .favorites:
             candidates = candidates.filter { favoriteSkillIDs.contains($0.id) }
@@ -209,13 +245,13 @@ final class SkillLibraryStore: ObservableObject {
     var searchableSkills: [Skill] { sort(visibleSkillCandidates) }
 
     var availableGroups: [String] {
-        Array(Set(visibleSkillCandidates.compactMap(\.group)))
+        Array(Set((selectedFilter == .blocked ? blockedSkills : visibleSkillCandidates).compactMap(\.group)))
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     var standaloneSkills: [Skill] {
         let startedAt = PerformanceDiagnostics.start()
-        let result = sort(skills.filter { $0.sourceType != .plugin })
+        let result = sort(skills.filter { $0.sourceType != .plugin && !blockedSkillIDs.contains($0.id) })
         PerformanceDiagnostics.finish(
             "standalone_skills",
             startedAt: startedAt,
@@ -228,7 +264,7 @@ final class SkillLibraryStore: ObservableObject {
 
     var pluginSkills: [Skill] {
         let startedAt = PerformanceDiagnostics.start()
-        let result = sort(skills.filter { $0.sourceType == .plugin })
+        let result = sort(skills.filter { $0.sourceType == .plugin && !blockedSkillIDs.contains($0.id) })
         PerformanceDiagnostics.finish(
             "plugin_skills",
             startedAt: startedAt,
@@ -280,7 +316,7 @@ final class SkillLibraryStore: ObservableObject {
 
     func duplicateSkills(for skill: Skill) -> [Skill] {
         let startedAt = PerformanceDiagnostics.start()
-        let candidates = skills.filter { $0.sourceType != .plugin }
+        let candidates = skills.filter { $0.sourceType != .plugin && !blockedSkillIDs.contains($0.id) }
         let result = candidates
             .filter { candidate in
                 candidate.name.caseInsensitiveCompare(skill.name) == .orderedSame && candidate.sourcePath != skill.sourcePath
@@ -330,6 +366,7 @@ final class SkillLibraryStore: ObservableObject {
 
         skills.removeAll { deletedSkillIDs.contains($0.id) }
         preferences.favoriteSkillIDs.removeAll { deletedSkillIDs.contains($0) }
+        preferences.blockedSkillIDs.removeAll { deletedSkillIDs.contains($0) }
         preferences.usageEvents.removeAll { deletedSkillIDs.contains($0.skillID) }
 
         if let selectedSkillID, deletedSkillIDs.contains(selectedSkillID) {
@@ -447,7 +484,7 @@ final class SkillLibraryStore: ObservableObject {
     }
 
     private var visibleSkillCandidates: [Skill] {
-        var candidates = skills.filter { $0.sourceType != .plugin }
+        var candidates = skills.filter { $0.sourceType != .plugin && !blockedSkillIDs.contains($0.id) }
 
         if showSystemSkills == false {
             candidates = candidates.filter { $0.sourceType != .system }

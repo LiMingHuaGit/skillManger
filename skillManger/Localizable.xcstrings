@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Blocked" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blocked" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已屏蔽" } }
+      }
+    },
     "" : {
 
     },

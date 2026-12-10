@@ -13,6 +13,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
     case library
     case plugins
     case favorites
+    case blocked
     case recents
     case settings
 
@@ -23,6 +24,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .library: L10n.string("Library", locale: locale)
         case .plugins: L10n.string("Plugins", locale: locale)
         case .favorites: L10n.string("Favorites", locale: locale)
+        case .blocked: locale.identifier.lowercased().hasPrefix("zh") ? "已屏蔽" : "Blocked"
         case .recents: L10n.string("Recents", locale: locale)
         case .settings: L10n.string("Settings", locale: locale)
         }
@@ -33,6 +35,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .library: "books.vertical"
         case .plugins: "puzzlepiece.extension"
         case .favorites: "star"
+        case .blocked: "eye.slash"
         case .recents: "clock.arrow.circlepath"
         case .settings: "gearshape"
         }
@@ -104,6 +107,8 @@ struct SkillLibraryView: View {
             )
             logNextMainQueueTurn(operation: "section_change_settled", startedAt: startedAt, details: "section=\(newValue.rawValue)")
         }
+        .onAppear { handleDetailNavigation() }
+        .onChange(of: store.detailNavigationRequest) { _, _ in handleDetailNavigation() }
         .onChange(of: store.selectedSkillID) { oldValue, newValue in
             guard oldValue != newValue else { return }
             let startedAt = PerformanceDiagnostics.start()
@@ -165,6 +170,16 @@ struct SkillLibraryView: View {
                     ForEach(displayedSkills) { skill in
                         SkillRowView(skill: skill, isFavorite: store.favoriteSkillIDs.contains(skill.id))
                             .tag(skill.id)
+                            .contextMenu {
+                                Button {
+                                    store.toggleBlocked(skillID: skill.id)
+                                } label: {
+                                    Label(store.blockedSkillIDs.contains(skill.id)
+                                          ? (languageSettings.locale.identifier.hasPrefix("zh") ? "取消屏蔽" : "Unblock")
+                                          : (languageSettings.locale.identifier.hasPrefix("zh") ? "屏蔽 Skill" : "Block Skill"),
+                                          systemImage: store.blockedSkillIDs.contains(skill.id) ? "eye" : "eye.slash")
+                                }
+                            }
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14))
@@ -352,10 +367,18 @@ struct SkillLibraryView: View {
     }
 
     private var emptyTitle: String {
+        if selectedSection == .blocked {
+            return languageSettings.locale.identifier.hasPrefix("zh") ? "暂无已屏蔽的 Skill" : "No blocked skills"
+        }
         return store.skills.isEmpty ? L10n.string("No skills indexed", locale: languageSettings.locale) : L10n.string("No matching skills", locale: languageSettings.locale)
     }
 
     private var emptyMessage: String {
+        if selectedSection == .blocked {
+            return languageSettings.locale.identifier.hasPrefix("zh")
+                ? "可在 Skill 列表右键或详情页中屏蔽；在此处可以取消屏蔽。"
+                : "Block skills from the list context menu or details. Restore them here."
+        }
         return store.skills.isEmpty
         ? L10n.string("Add a skill root in Settings or check that local skill folders are readable.", locale: languageSettings.locale)
         : L10n.string("Try another search term or switch filters.", locale: languageSettings.locale)
@@ -410,7 +433,8 @@ struct SkillLibraryView: View {
         switch section {
         case .library: store.standaloneSkills.count
         case .plugins: store.pluginPackages.count
-        case .favorites: store.favoriteSkillIDs.count
+        case .favorites: store.skills.filter { store.favoriteSkillIDs.contains($0.id) && !store.blockedSkillIDs.contains($0.id) }.count
+        case .blocked: store.blockedSkills.count
         case .recents: store.recentSkillIDs.count
         case .settings: nil
         }
@@ -430,11 +454,23 @@ struct SkillLibraryView: View {
         reduceMotion ? nil : SkillManagerTheme.responsiveSpring
     }
 
+    private func handleDetailNavigation() {
+        guard store.detailNavigationRequest != nil else { return }
+        selectedSection = .library
+        store.selectedFilter = .all
+    }
+
     private func applySection(_ section: LibrarySection) {
         switch section {
         case .library: store.selectedFilter = .all
         case .plugins: store.selectedFilter = .all
         case .favorites: store.selectedFilter = .favorites
+        case .blocked:
+            store.searchText = ""
+            store.selectedCategory = nil
+            store.selectedOrigin = nil
+            store.selectedGroup = nil
+            store.selectedFilter = .blocked
         case .recents: store.selectedFilter = .recent
         case .settings: break
         }
@@ -443,6 +479,7 @@ struct SkillLibraryView: View {
     private func section(for filter: SkillLibraryFilter) -> LibrarySection {
         switch filter {
         case .favorites: .favorites
+        case .blocked: .blocked
         case .recent: .recents
         default: .library
         }

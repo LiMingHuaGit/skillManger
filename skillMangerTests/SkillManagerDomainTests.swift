@@ -260,6 +260,71 @@ struct SkillManagerDomainTests {
         #expect(store.visibleSkills.map(\.name) == ["gemini-image", "asset-optimizer"])
     }
 
+    @Test func blockedSkillsDisappearFromLibraryFavoritesRecentsAndNotchUntilRestored() throws {
+        let preferences = InMemorySkillPreferences()
+        let first = Skill.fixture(name: "first", description: "Hidden search target", sourceType: .local)
+        let second = Skill.fixture(name: "second", description: "Available", sourceType: .local)
+        let store = SkillLibraryStore(preferences: preferences, initialSkills: [first, second])
+        store.toggleFavorite(skillID: first.id)
+        try store.recordCopy(skillID: first.id, templateID: PlatformTemplate.plainText.id)
+        store.toggleBlocked(skillID: first.id)
+        #expect(store.visibleSkills.map(\.id) == [second.id])
+        #expect(store.selectedSkillID == second.id)
+        #expect(store.searchableSkills.map(\.id) == [second.id])
+        #expect(store.standaloneSkills.map(\.id) == [second.id])
+        #expect(!store.recentSkillIDs.contains(first.id))
+        #expect(!store.prepareSkillDetails(first.id))
+        store.selectedFilter = .favorites
+        #expect(store.visibleSkills.isEmpty)
+        store.selectedFilter = .recent
+        #expect(store.visibleSkills.isEmpty)
+        store.selectedFilter = .all
+        store.searchText = "Hidden"
+        #expect(store.visibleSkills.isEmpty)
+        store.searchText = ""
+        store.selectedFilter = .blocked
+        #expect(store.visibleSkills.map(\.id) == [first.id])
+        store.toggleBlocked(skillID: first.id)
+        #expect(store.visibleSkills.isEmpty)
+        store.selectedFilter = .favorites
+        #expect(store.visibleSkills.map(\.id) == [first.id])
+    }
+
+    @Test func blockedPreferencePersistsAndPluginSkillCanBeManagedInBlockedPanel() throws {
+        let suite = "SkillBlockTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = Skill.fixture(name: "plugin-skill", description: "Plugin", sourceType: .plugin)
+        let store = SkillLibraryStore(preferences: UserDefaultsSkillPreferences(defaults: defaults), initialSkills: [plugin])
+        store.toggleBlocked(skillID: plugin.id)
+        #expect(store.pluginSkills.isEmpty)
+        let restored = SkillLibraryStore(preferences: UserDefaultsSkillPreferences(defaults: defaults), initialSkills: [plugin])
+        #expect(restored.blockedSkillIDs.contains(plugin.id))
+        restored.selectedFilter = .blocked
+        #expect(restored.visibleSkills.map(\.id) == [plugin.id])
+        restored.toggleBlocked(skillID: plugin.id)
+        #expect(restored.pluginSkills.map(\.id) == [plugin.id])
+    }
+
+    @Test func openingSkillDetailsClearsFiltersAndRepeatedRequestsAreDistinct() throws {
+        let skill = Skill.fixture(name: "target", description: "Details", sourceType: .local)
+        let store = SkillLibraryStore(preferences: InMemorySkillPreferences(), initialSkills: [skill])
+        store.searchText = "no match"
+        store.selectedFilter = .favorites
+        store.selectedGroup = "missing group"
+        #expect(store.visibleSkills.isEmpty)
+        #expect(store.prepareSkillDetails(skill.id))
+        #expect(store.searchText.isEmpty)
+        #expect(store.selectedGroup == nil)
+        #expect(store.selectedFilter == .all)
+        #expect(store.visibleSkills.map(\.id) == [skill.id])
+        #expect(store.selectedSkillID == skill.id)
+        let previous = store.detailNavigationRequest
+        #expect(store.prepareSkillDetails(skill.id))
+        #expect(store.detailNavigationRequest != previous)
+        #expect(!store.prepareSkillDetails("missing"))
+    }
+
     @Test func storeLibrarySearchSupportsNameDescriptionAndBothFields() {
         let store = SkillLibraryStore(
             preferences: InMemorySkillPreferences(),

@@ -23,6 +23,7 @@ struct SkillNotchView: View {
     let editorInteractionState: EditorInteractionState
 
     let openLibrary: () -> Void
+    let openSkillDetails: (Skill) -> Void
     let refresh: () -> Void
     let collapsePanel: () -> Void
     let resizePanel: (CGSize, Bool) -> Void
@@ -105,7 +106,7 @@ struct SkillNotchView: View {
                 .foregroundStyle(theme.primaryText)
                 .lineLimit(1)
 
-            Text("\(store.skills.count)")
+            Text("\(store.searchableSkills.count)")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundStyle(theme.selectedText)
                 .padding(.horizontal, 7)
@@ -204,7 +205,8 @@ struct SkillNotchView: View {
                     NotchSkillRow(
                         skill: skill,
                         isFavorite: store.favoriteSkillIDs.contains(skill.id),
-                        copyAction: { copy(skill) }
+                        copyAction: { copy(skill) },
+                        openDetails: { openSkillDetails(skill) }
                     )
                 }
             }
@@ -400,6 +402,7 @@ private struct NotchSkillRow: View {
     let skill: Skill
     let isFavorite: Bool
     let copyAction: () -> Void
+    let openDetails: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -424,6 +427,15 @@ private struct NotchSkillRow: View {
             }
 
             Spacer(minLength: 8)
+
+            Button(action: openDetails) {
+                Image(systemName: "arrow.up.forward.app")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(theme.primaryText.opacity(0.84))
+            .help(locale.identifier.hasPrefix("zh") ? "在主界面查看详情" : "Show details in library")
+            .accessibilityLabel(locale.identifier.hasPrefix("zh") ? "在主界面查看详情" : "Show details in library")
 
             Button(action: copyAction) {
                 Image(systemName: "doc.on.doc")
@@ -513,6 +525,7 @@ struct SkillNotchShape: Shape {
         notebookWorkspaceState: NotebookWorkspaceState(),
         editorInteractionState: EditorInteractionState(),
         openLibrary: {},
+        openSkillDetails: { _ in },
         refresh: {},
         collapsePanel: {},
         resizePanel: { _, _ in }

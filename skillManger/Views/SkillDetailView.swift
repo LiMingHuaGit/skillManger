@@ -83,6 +83,16 @@ struct SkillDetailView: View {
                         .lineSpacing(2)
                 }
                 Spacer()
+                Button {
+                    store.toggleBlocked(skillID: skill.id)
+                } label: {
+                    Image(systemName: store.blockedSkillIDs.contains(skill.id) ? "eye" : "eye.slash")
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.bordered)
+                .help(store.blockedSkillIDs.contains(skill.id)
+                      ? (locale.identifier.hasPrefix("zh") ? "取消屏蔽" : "Unblock Skill")
+                      : (locale.identifier.hasPrefix("zh") ? "屏蔽 Skill" : "Block Skill"))
                 if store.canDelete(skill) {
                     Button(role: .destructive) {
                         activeAlert = .delete(skill)

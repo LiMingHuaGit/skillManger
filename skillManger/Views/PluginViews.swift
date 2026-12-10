@@ -187,6 +187,14 @@ struct PluginDetailView: View {
                         store.toastMessage = L10n.string("Source path copied", locale: locale)
                     }
 
+                    .contextMenu {
+                        Button {
+                            store.toggleBlocked(skillID: skill.id)
+                        } label: {
+                            Label(locale.identifier.hasPrefix("zh") ? "屏蔽 Skill" : "Block Skill", systemImage: "eye.slash")
+                        }
+                    }
+
                     if skill.id != skills.last?.id {
                         Divider()
                     }

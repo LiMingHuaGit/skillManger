@@ -120,6 +120,7 @@ enum SkillSearchField: String, CaseIterable, Identifiable {
 
 enum SkillLibraryFilter: String, CaseIterable, Identifiable {
     case all
+    case blocked
     case favorites
     case recent
     case needsReview
@@ -129,6 +130,7 @@ enum SkillLibraryFilter: String, CaseIterable, Identifiable {
     var localizationKey: String {
         switch self {
         case .all: "All"
+        case .blocked: "Blocked"
         case .favorites: "Favorites"
         case .recent: "Recent"
         case .needsReview: "Needs Review"

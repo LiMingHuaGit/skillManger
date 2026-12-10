@@ -302,6 +302,11 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
             notebookWorkspaceState: appState.notebookWorkspaceState,
             editorInteractionState: appState.editorInteractionState,
             openLibrary: { [weak self] in self?.showLibraryWindow() },
+            openSkillDetails: { [weak self] skill in
+                guard let self, self.appState.store.prepareSkillDetails(skill.id) else { return }
+                self.collapse(animated: false)
+                self.showLibraryWindow()
+            },
             refresh: { [weak self] in self?.refreshLibrary() },
             collapsePanel: { [weak self] in self?.collapse(animated: true) },
             resizePanel: { [weak self] size, isFinal in
