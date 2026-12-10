@@ -103,9 +103,23 @@ struct PluginPackage: Identifiable, Hashable {
     }
 }
 
+enum SkillSearchField: String, CaseIterable, Identifiable {
+    case name
+    case description
+
+    var id: String { rawValue }
+
+    func title(locale: Locale) -> String {
+        let isChinese = locale.identifier.lowercased().hasPrefix("zh")
+        switch self {
+        case .name: return isChinese ? "名称" : "Name"
+        case .description: return isChinese ? "描述" : "Description"
+        }
+    }
+}
+
 enum SkillLibraryFilter: String, CaseIterable, Identifiable {
     case all
-    case recommended
     case favorites
     case recent
     case needsReview
@@ -115,7 +129,6 @@ enum SkillLibraryFilter: String, CaseIterable, Identifiable {
     var localizationKey: String {
         switch self {
         case .all: "All"
-        case .recommended: "Recommended"
         case .favorites: "Favorites"
         case .recent: "Recent"
         case .needsReview: "Needs Review"

@@ -81,8 +81,6 @@ final class UserDefaultsSkillPreferences: SkillPreferencesStoring {
 final class SkillLibraryStore: ObservableObject {
     private let preferences: SkillPreferencesStoring
     private let indexer: SkillIndexer
-    private let codexSessionReader: CodexSessionContextReader
-    private let recommender: SkillRecommender
     private let fileManager: FileManager
 
     @Published var skills: [Skill]
@@ -90,6 +88,7 @@ final class SkillLibraryStore: ObservableObject {
         didSet { preferences.roots = roots }
     }
     @Published var searchText: String = ""
+    @Published var searchFields: Set<SkillSearchField> = Set(SkillSearchField.allCases)
     @Published var selectedCategory: SkillCategory?
     @Published var selectedOrigin: SkillOrigin?
     @Published var selectedGroup: String?
@@ -98,16 +97,10 @@ final class SkillLibraryStore: ObservableObject {
     @Published var selectedSkillID: Skill.ID?
     @Published var lastCopiedText: String?
     @Published var toastMessage: String?
-    @Published var codexSessions: [CodexSessionContext] = []
-    @Published var selectedCodexSessionID: CodexSessionContext.ID?
-    @Published var skillRecommendations: [SkillRecommendation] = []
-    @Published var recommendationError: String?
 
     init(
         preferences: SkillPreferencesStoring = UserDefaultsSkillPreferences(),
         indexer: SkillIndexer = SkillIndexer(),
-        codexSessionReader: CodexSessionContextReader = CodexSessionContextReader(),
-        recommender: SkillRecommender = SkillRecommender(),
         initialSkills: [Skill] = [],
         roots: [SkillRoot]? = nil,
         codexConfigURL: URL? = nil,
@@ -116,8 +109,6 @@ final class SkillLibraryStore: ObservableObject {
     ) {
         self.preferences = preferences
         self.indexer = indexer
-        self.codexSessionReader = codexSessionReader
-        self.recommender = recommender
         self.fileManager = fileManager
         let resolvedConfigURL = codexConfigURL ?? URL(fileURLWithPath: homeDirectory).appendingPathComponent(".codex/config.toml")
         self.skills = initialSkills
@@ -151,7 +142,6 @@ final class SkillLibraryStore: ObservableObject {
         set {
             objectWillChange.send()
             preferences.showSystemSkills = newValue
-            updateSkillRecommendations()
         }
     }
 
@@ -182,8 +172,6 @@ final class SkillLibraryStore: ObservableObject {
         switch selectedFilter {
         case .all:
             break
-        case .recommended:
-            break
         case .favorites:
             candidates = candidates.filter { favoriteSkillIDs.contains($0.id) }
         case .recent:
@@ -205,10 +193,8 @@ final class SkillLibraryStore: ObservableObject {
             candidates = candidates.filter { $0.group == selectedGroup }
         }
 
-        let sortedCandidates = selectedFilter == .recommended
-            ? rankRecommendationsFirst(candidates)
-            : sort(candidates)
-        let result = searchResults(in: sortedCandidates, query: query)
+        let sortedCandidates = sort(candidates)
+        let result = searchResults(in: sortedCandidates, query: query, fields: searchFields)
         PerformanceDiagnostics.finish(
             "visible_skills",
             startedAt: startedAt,
@@ -220,31 +206,11 @@ final class SkillLibraryStore: ObservableObject {
         return result
     }
 
-    var recommendationRankedSkills: [Skill] {
-        let startedAt = PerformanceDiagnostics.start()
-        let result = rankRecommendationsFirst(visibleSkillCandidates)
-        PerformanceDiagnostics.finish(
-            "recommendation_ranked_skills",
-            startedAt: startedAt,
-            logger: PerformanceDiagnostics.library,
-            itemCount: result.count,
-            slowThresholdMS: 12
-        )
-        return result
-    }
+    var searchableSkills: [Skill] { sort(visibleSkillCandidates) }
 
     var availableGroups: [String] {
         Array(Set(visibleSkillCandidates.compactMap(\.group)))
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-    }
-
-    var selectedCodexSession: CodexSessionContext? {
-        guard let selectedCodexSessionID else { return codexSessions.first }
-        return codexSessions.first { $0.id == selectedCodexSessionID } ?? codexSessions.first
-    }
-
-    var recommendedSkills: [Skill] {
-        skillRecommendations.map(\.skill)
     }
 
     var standaloneSkills: [Skill] {
@@ -365,7 +331,6 @@ final class SkillLibraryStore: ObservableObject {
         skills.removeAll { deletedSkillIDs.contains($0.id) }
         preferences.favoriteSkillIDs.removeAll { deletedSkillIDs.contains($0) }
         preferences.usageEvents.removeAll { deletedSkillIDs.contains($0.skillID) }
-        skillRecommendations.removeAll { deletedSkillIDs.contains($0.skill.id) }
 
         if let selectedSkillID, deletedSkillIDs.contains(selectedSkillID) {
             self.selectedSkillID = visibleSkills.first?.id
@@ -394,7 +359,6 @@ final class SkillLibraryStore: ObservableObject {
         PerformanceDiagnostics.indexing.info("refresh_started roots=\(enabledRoots.count) existing_skills=\(self.skills.count)")
         skills = try indexer.index(rootURLs: enabledRoots)
         selectedSkillID = selectedSkillID ?? skills.first?.id
-        skillRecommendations = []
         PerformanceDiagnostics.finish(
             "library_refresh",
             startedAt: startedAt,
@@ -405,54 +369,7 @@ final class SkillLibraryStore: ObservableObject {
         )
     }
 
-    func refreshRecommendations() {
-        let startedAt = PerformanceDiagnostics.start()
-        PerformanceDiagnostics.recommendations.info("recommendation_refresh_started skills=\(self.skills.count)")
-        do {
-            let sessions = try codexSessionReader.recentContexts()
-            codexSessions = sessions
-            if selectedCodexSessionID == nil || sessions.contains(where: { $0.id == selectedCodexSessionID }) == false {
-                selectedCodexSessionID = sessions.first?.id
-            }
-            updateSkillRecommendations()
-            recommendationError = nil
-            PerformanceDiagnostics.finish(
-                "recommendation_refresh",
-                startedAt: startedAt,
-                logger: PerformanceDiagnostics.recommendations,
-                itemCount: skillRecommendations.count,
-                details: "sessions=\(sessions.count)",
-                slowThresholdMS: 50
-            )
-        } catch {
-            codexSessions = []
-            skillRecommendations = []
-            recommendationError = error.localizedDescription
-            PerformanceDiagnostics.recommendations.error("recommendation_refresh_failed duration_ms=\(PerformanceDiagnostics.milliseconds(since: startedAt), format: .fixed(precision: 2)) error=\(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    func recommendation(for skillID: Skill.ID) -> SkillRecommendation? {
-        skillRecommendations.first { $0.skill.id == skillID }
-    }
-
-    func matchesActiveFilters(_ skill: Skill) -> Bool {
-        if let selectedCategory, skill.category != selectedCategory {
-            return false
-        }
-        if let selectedOrigin, skill.origin != selectedOrigin {
-            return false
-        }
-        if let selectedGroup, skill.group != selectedGroup {
-            return false
-        }
-
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard query.isEmpty == false else { return true }
-        return searchScore(for: skill, query: query) > 0
-    }
-
-    func searchResults(in skills: [Skill], query: String? = nil) -> [Skill] {
+    func searchResults(in skills: [Skill], query: String? = nil, fields: Set<SkillSearchField>? = nil) -> [Skill] {
         let query = query ?? searchText
         let normalizedQuery = Self.normalizedSearchText(query)
         guard normalizedQuery.isEmpty == false else { return skills }
@@ -460,7 +377,7 @@ final class SkillLibraryStore: ObservableObject {
         let tieBreakOrder = Dictionary(uniqueKeysWithValues: skills.enumerated().map { ($0.element.id, $0.offset) })
         return skills
             .compactMap { skill -> (skill: Skill, score: Int)? in
-                let score = searchScore(for: skill, query: normalizedQuery)
+                let score = searchScore(for: skill, query: normalizedQuery, fields: fields)
                 return score > 0 ? (skill, score) : nil
             }
             .sorted { lhs, rhs in
@@ -472,48 +389,17 @@ final class SkillLibraryStore: ObservableObject {
             .map(\.skill)
     }
 
-    private func updateSkillRecommendations() {
-        let startedAt = PerformanceDiagnostics.start()
-        guard let selectedCodexSession else {
-            skillRecommendations = []
-            PerformanceDiagnostics.finish(
-                "recommendation_match",
-                startedAt: startedAt,
-                logger: PerformanceDiagnostics.recommendations,
-                itemCount: 0,
-                details: "no_session",
-                slowThresholdMS: 20
-            )
-            return
-        }
-
-        var candidates = skills.filter { $0.sourceType != .plugin }
-        if showSystemSkills == false {
-            candidates = candidates.filter { $0.sourceType != .system }
-        }
-
-        skillRecommendations = recommender.recommendations(for: selectedCodexSession, skills: candidates)
-        PerformanceDiagnostics.finish(
-            "recommendation_match",
-            startedAt: startedAt,
-            logger: PerformanceDiagnostics.recommendations,
-            itemCount: skillRecommendations.count,
-            details: "candidates=\(candidates.count)",
-            slowThresholdMS: 20
-        )
-    }
-
-    private func searchScore(for skill: Skill, query: String) -> Int {
+    private func searchScore(for skill: Skill, query: String, fields: Set<SkillSearchField>?) -> Int {
         let normalizedQuery = Self.normalizedSearchText(query)
         let queryTokens = Self.searchTokens(normalizedQuery)
         guard queryTokens.isEmpty == false else { return 0 }
 
-        let name = Self.normalizedSearchText(skill.name)
+        let name = fields?.contains(.name) ?? true ? Self.normalizedSearchText(skill.name) : ""
         let nameTokens = Self.searchTokens(name)
-        let tags = skill.tags.map { Self.normalizedSearchText($0) }
-        let description = Self.normalizedSearchText(skill.description)
-        let path = Self.normalizedSearchText(skill.sourcePath)
-        let classifierTerms = SkillClassifier.searchTerms(for: skill).map { Self.normalizedSearchText($0) }
+        let tags = fields == nil ? skill.tags.map { Self.normalizedSearchText($0) } : []
+        let description = fields?.contains(.description) ?? true ? Self.normalizedSearchText(skill.description) : ""
+        let path = fields == nil ? Self.normalizedSearchText(skill.sourcePath) : ""
+        let classifierTerms = fields == nil ? SkillClassifier.searchTerms(for: skill).map { Self.normalizedSearchText($0) } : []
 
         func tokenScore(_ token: String) -> Int {
             if nameTokens.contains(token) { return 1_000 }
@@ -568,23 +454,6 @@ final class SkillLibraryStore: ObservableObject {
         }
 
         return candidates
-    }
-
-    private func rankRecommendationsFirst(_ candidates: [Skill]) -> [Skill] {
-        guard skillRecommendations.isEmpty == false else { return sort(candidates) }
-
-        let recommendationRanks = Dictionary(uniqueKeysWithValues: skillRecommendations.enumerated().map { index, recommendation in
-            (recommendation.skill.id, index)
-        })
-
-        let recommended = candidates
-            .filter { recommendationRanks[$0.id] != nil }
-            .sorted { lhs, rhs in
-                (recommendationRanks[lhs.id] ?? Int.max) < (recommendationRanks[rhs.id] ?? Int.max)
-            }
-        let others = sort(candidates.filter { recommendationRanks[$0.id] == nil })
-
-        return recommended + others
     }
 
     func toggleFavorite(skillID: Skill.ID) {
@@ -660,8 +529,10 @@ final class SkillLibraryStore: ObservableObject {
         let fallbackPluginRoots = pluginRoots.isEmpty ? [SkillRoot(path: "\(homeDirectory)/.codex/plugins/cache", enabled: true, sourceType: .plugin, lastIndexedAt: nil, lastError: nil)] : pluginRoots
 
         return [
+            SkillRoot(path: "\(homeDirectory)/.cc-switch/skills", enabled: true, sourceType: .local, lastIndexedAt: nil, lastError: nil),
             SkillRoot(path: "\(homeDirectory)/.codex/skills", enabled: true, sourceType: .local, lastIndexedAt: nil, lastError: nil),
-            SkillRoot(path: "\(homeDirectory)/.codex/skills/.system", enabled: true, sourceType: .system, lastIndexedAt: nil, lastError: nil)
+            SkillRoot(path: "\(homeDirectory)/.codex/skills/.system", enabled: true, sourceType: .system, lastIndexedAt: nil, lastError: nil),
+            SkillRoot(path: "\(homeDirectory)/.claude/skills", enabled: true, sourceType: .local, lastIndexedAt: nil, lastError: nil)
         ] + fallbackPluginRoots
     }
 

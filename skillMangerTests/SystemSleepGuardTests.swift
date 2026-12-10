@@ -118,7 +118,9 @@ final class SystemSleepGuardTests: XCTestCase {
             }
         }
 
-        XCTAssertTrue(waitUntil { fileManager.fileExists(atPath: readyURL.path) })
+        // Process startup can exceed three seconds when the full suite is
+        // running alongside a cold Release build. Keep shutdown checks strict.
+        XCTAssertTrue(waitUntil(timeout: 10) { fileManager.fileExists(atPath: readyURL.path) })
         XCTAssertEqual(try String(contentsOf: stateURL, encoding: .utf8), "1\n")
 
         fileManager.createFile(atPath: stopURL.path, contents: Data())

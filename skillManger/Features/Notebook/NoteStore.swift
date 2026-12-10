@@ -92,10 +92,19 @@ final class NoteStore: ObservableObject {
         updateSelection(for: activeTabID, range: NSRange(location: 0, length: 0))
     }
 
-    func addTab() {
-        let tab = NoteTab()
+    @discardableResult
+    func addTab(text: String = "", select: Bool = true) -> UUID {
+        let tab = NoteTab(text: text)
         tabs.append(tab)
-        activeTabID = tab.id
+        if select { activeTabID = tab.id }
+        scheduleSave()
+        return tab.id
+    }
+
+    func updateText(_ text: String, for id: UUID) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs[index].text = text
+        clampSelection(for: id)
         scheduleSave()
     }
 

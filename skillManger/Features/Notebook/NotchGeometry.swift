@@ -101,10 +101,16 @@ enum NotchGeometry {
             width: layout.notchSize.width,
             height: layout.compactSize.height
         )
-        return topCenteredFrame(
+        let frame = topCenteredFrame(
             for: activationSize,
             topY: screenFrame.maxY + layout.compactTopOffset,
             in: screenFrame
+        )
+        // Match AppKit’s whole-point window bounds without losing either edge.
+        return NSRect(
+            x: floor(frame.minX), y: floor(frame.minY),
+            width: ceil(frame.maxX) - floor(frame.minX),
+            height: ceil(frame.maxY) - floor(frame.minY)
         )
     }
 

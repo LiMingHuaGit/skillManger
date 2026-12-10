@@ -47,7 +47,7 @@ Open notch workspace -> find a skill -> capture context -> stage files -> copy t
 ## Core workflow
 
 1. Open the notch workspace or Skill Manager window from the menu bar.
-2. Search by name, description, tag, platform, or source path.
+2. Choose Name, Description, or both in the library’s Search fields menu; then enter your query.
 3. Capture a quick note or stage related files when the task needs local context.
 4. Check the skill detail view for use case, provenance, health, and source excerpt.
 5. Choose a target platform template, copy the generated mention or prompt, and paste it into the active AI chat.
@@ -57,7 +57,6 @@ Open notch workspace -> find a skill -> capture context -> stage files -> copy t
 | Area | Purpose |
 | --- | --- |
 | Library | Search and filter all indexed skills, including local, system, project, and plugin entries. |
-| Recommendations | Surface likely useful skills from the current Codex session context. |
 | Plugins | Inspect plugin packages and their contributed skills. |
 | Favorites and Recents | Keep repeat workflows close by after copy actions. |
 | Settings | Manage roots, re-indexing, language, launch at login, and copy templates. |
@@ -91,22 +90,22 @@ Skill Manager references and adapts parts of the notch-style workspace implement
 
 ## Companion skill
 
-Skill Manager ships with the companion skill [`$ming-skill-source-manager`](./skills/ming-skill-source-manager/SKILL.md). Use that skill to create and audit `SOURCE.md` provenance records for installed skills, then use Skill Manager to browse the results, spot third-party or unknown origins, and copy the right skill reference into chat.
+Skill Manager ships with the companion skill [`$ming-skill-manager`](./skills/ming-skill-manager/SKILL.md). Use that skill to create and audit `SOURCE.md` provenance records for installed skills, then use Skill Manager to browse the results, spot third-party or unknown origins, and copy the right skill reference into chat.
 
 Typical pairing:
 
 ```text
-$ming-skill-source-manager writes SOURCE.md -> Skill Manager indexes provenance -> chat handoff includes the right skill reference
+$ming-skill-manager writes SOURCE.md -> Skill Manager indexes provenance -> chat handoff includes the right skill reference
 ```
 
 The bundled skill files live here:
 
 ```text
-skills/ming-skill-source-manager/
-├── README.md
+skills/ming-skill-manager/
 ├── SKILL.md
 ├── SOURCE.md
-└── scripts/manage_sources.py
+├── scripts/manage_sources.py
+└── references/ (notch-notes.md, source-management.md)
 ```
 
 ## Install
@@ -140,16 +139,17 @@ Create a local DMG:
 Manual local install:
 
 ```bash
-export CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
-mkdir -p "$CODEX_HOME/skills/ming-skill-source-manager"
-cp -R skills/ming-skill-source-manager/. "$CODEX_HOME/skills/ming-skill-source-manager/"
-python3 "$CODEX_HOME/skills/ming-skill-source-manager/scripts/manage_sources.py" --help
+# On cc-switch-managed machines, install the source here, then deploy via cc-switch.
+# If this directory already exists, preserve it and compare before copying.
+mkdir -p ~/.cc-switch/skills/ming-skill-manager
+cp -R skills/ming-skill-manager/. ~/.cc-switch/skills/ming-skill-manager/
+python3 ~/.cc-switch/skills/ming-skill-manager/scripts/manage_sources.py --help
 ```
 
 After this, invoke it in Codex as:
 
 ```md
-[$ming-skill-source-manager](./skills/ming-skill-source-manager/SKILL.md)
+[$ming-skill-manager](./skills/ming-skill-manager/SKILL.md)
 ```
 
 If the repository is published on GitHub, it can also be installed by path with Codex's skill installer:
@@ -157,7 +157,7 @@ If the repository is published on GitHub, it can also be installed by path with 
 ```bash
 python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
   --repo <owner>/<repo> \
-  --path skills/ming-skill-source-manager
+  --path skills/ming-skill-manager
 ```
 
 ## Debugging
@@ -185,20 +185,20 @@ When working on the notch workspace, test these flows manually after the build p
 Validate the helper script:
 
 ```bash
-python3 -m py_compile skills/ming-skill-source-manager/scripts/manage_sources.py
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py --help
+python3 -m py_compile skills/ming-skill-manager/scripts/manage_sources.py
+python3 skills/ming-skill-manager/scripts/manage_sources.py --help
 ```
 
 Run a dry provenance audit without writing files:
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit --skills-root ~/.codex/skills
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit --skills-root ~/.codex/skills
 ```
 
 Backfill missing `SOURCE.md` files only when you intend to write changes:
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit \
   --skills-root ~/.codex/skills \
   --include-system \
   --write \
@@ -208,7 +208,7 @@ python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
 Use GitHub search only when you explicitly want network lookup for unresolved unknown skills:
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit \
   --skills-root ~/.codex/skills \
   --include-system \
   --github-search-unknown
@@ -222,3 +222,20 @@ Do not write tokens, secrets, or credential-bearing clone URLs into `SOURCE.md`.
 - The product name in the Xcode project is currently `skillManger`.
 - MVP scope is intentionally focused on local library management and chat handoff, not marketplace publishing or full `SKILL.md` editing.
 - The repository currently does not publish a license file.
+
+## Notch CLI and unified Agent Skill
+
+The menu bar offers **Install CLI Command…** (installs `~/.local/bin/skill-manager-notes`) and **Copy Agent Skill Prompt**. The app bundles the complete `skills/ming-skill-manager/` directory: a single skill for notch notes/shelf/panel control **and** SOURCE.md provenance management, merged from ming-skill-source-manager. The legacy standalone skill directory is retained for compatibility. On cc-switch-managed machines install the unified skill into `~/.cc-switch/skills/ming-skill-manager/`, then deploy through cc-switch. Copy the entire directory, including scripts and references.
+
+The CLI requires Python 3, automatically starts the app if needed, and sends commands over a private same-user Unix socket. All data changes use the live app stores; there is no separate offline writer. Use `--no-launch` to require a running app, or `--json` for agent output. Add `~/.local/bin` to PATH if needed.
+
+```sh
+skill-manager-notes list --json
+skill-manager-notes get active --json
+skill-manager-notes add --text '# Meeting notes' --select --json
+skill-manager-notes append '<note-uuid>' --text '- [ ] Follow up' --json
+skill-manager-notes shelf add /absolute/path/report.pdf --json
+skill-manager-notes panel open --json
+```
+
+Use `get` before `update` or `delete`; UUIDs are more stable than indexes. After a connection failure, inspect state before retrying a write. Shelf remove/clear only removes references, never original files. Keep the app at the installed CLI's target location.

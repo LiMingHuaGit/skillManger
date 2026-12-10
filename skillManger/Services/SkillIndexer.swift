@@ -79,26 +79,41 @@ struct SkillIndexer {
 
     private func skillFiles(in rootURL: URL) -> [URL] {
         var files: [URL] = []
+        var visitedDirectories = Set<String>()
+        collectSkillFiles(in: rootURL, into: &files, visitedDirectories: &visitedDirectories)
+        return files
+    }
 
-        if fileManager.fileExists(atPath: rootURL.appendingPathComponent("SKILL.md").path) {
-            files.append(rootURL.appendingPathComponent("SKILL.md"))
+    /// Recursively collects `SKILL.md` files, resolving symlinked directories so that
+    /// mirror layouts (e.g. `~/.claude/skills/<name>` → `~/.cc-switch/skills/<name>`)
+    /// are traversed. `FileManager.enumerator` does not reliably descend into
+    /// symlinked directories, so the walk is performed manually.
+    private func collectSkillFiles(in directoryURL: URL, into files: inout [URL], visitedDirectories: inout Set<String>) {
+        let resolvedDirectory = directoryURL.resolvingSymlinksInPath().standardizedFileURL
+        guard visitedDirectories.insert(resolvedDirectory.path).inserted else { return }
+
+        let skillFile = directoryURL.appendingPathComponent("SKILL.md")
+        if fileManager.fileExists(atPath: skillFile.path), files.contains(skillFile) == false {
+            files.append(skillFile)
         }
 
-        guard let enumerator = fileManager.enumerator(
-            at: rootURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: directoryURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
             options: []
         ) else {
-            return files
+            return
         }
 
-        for case let url as URL in enumerator where url.lastPathComponent == "SKILL.md" {
-            if files.contains(url) == false {
-                files.append(url)
+        for entry in entries where entry.lastPathComponent != "SKILL.md" {
+            // Resolve symlinks to decide whether the target is a directory to recurse into.
+            let resolvedEntry = entry.resolvingSymlinksInPath()
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: resolvedEntry.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                continue
             }
+            collectSkillFiles(in: entry, into: &files, visitedDirectories: &visitedDirectories)
         }
-
-        return files
     }
 
     private func parseSkill(fileURL: URL, rootURL: URL, indexedAt: Date) -> Skill {

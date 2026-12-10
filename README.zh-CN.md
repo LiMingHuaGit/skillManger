@@ -47,7 +47,7 @@ AI Skill 会越积越多，真实工作中还经常伴随临时笔记和短期�
 ## 核心工作流
 
 1. 从菜单栏打开刘海屏工作区或 Skill Manager 主窗口。
-2. 按名称、描述、标签、平台或源路径搜索。
+2. 在库的「搜索类型」中多选名称、描述，再输入关键词搜索。
 3. 在任务需要本地上下文时，记录快速备忘或暂存相关文件。
 4. 在 Skill 详情页检查使用场景、来源、健康状态和源码摘要。
 5. 选择目标平台模板，复制生成的 mention 或 prompt，再粘贴到当前 AI 聊天中。
@@ -57,7 +57,6 @@ AI Skill 会越积越多，真实工作中还经常伴随临时笔记和短期�
 | 区域 | 用途 |
 | --- | --- |
 | Library | 搜索和筛选所有已索引 Skill，包括本地、系统、项目和插件条目。 |
-| Recommendations | 根据当前 Codex 会话上下文展示可能有用的 Skill。 |
 | Plugins | 查看插件包及其贡献的 Skill。 |
 | Favorites and Recents | 让常用工作流在复制后更容易再次访问。 |
 | Settings | 管理根目录、重新索引、语言、开机启动和复制模板。 |
@@ -91,22 +90,22 @@ Skill Manager 引用并改造了 [NotchNotes](https://github.com/oil-oil/NotchNo
 
 ## 配套 Skill
 
-本仓库内置配套 Skill：[`$ming-skill-source-manager`](./skills/ming-skill-source-manager/SKILL.md)。使用它为已安装 Skill 创建和审计 `SOURCE.md` 来源记录，然后在 Skill Manager 里浏览结果、识别第三方或未知来源，并复制正确的 Skill 引用到聊天中。
+本仓库内置配套 Skill：[`$ming-skill-manager`](./skills/ming-skill-manager/SKILL.md)。使用它为已安装 Skill 创建和审计 `SOURCE.md` 来源记录，然后在 Skill Manager 里浏览结果、识别第三方或未知来源，并复制正确的 Skill 引用到聊天中。
 
 典型配合方式：
 
 ```text
-$ming-skill-source-manager 写入 SOURCE.md -> Skill Manager 索引来源记录 -> 聊天交接时复制正确 Skill 引用
+$ming-skill-manager 写入 SOURCE.md -> Skill Manager 索引来源记录 -> 聊天交接时复制正确 Skill 引用
 ```
 
 配套 Skill 文件位于：
 
 ```text
-skills/ming-skill-source-manager/
-├── README.md
+skills/ming-skill-manager/
 ├── SKILL.md
 ├── SOURCE.md
-└── scripts/manage_sources.py
+├── scripts/manage_sources.py
+└── references/ (notch-notes.md, source-management.md)
 ```
 
 ## 安装
@@ -140,16 +139,17 @@ xcodebuild \
 手动本地安装：
 
 ```bash
-export CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
-mkdir -p "$CODEX_HOME/skills/ming-skill-source-manager"
-cp -R skills/ming-skill-source-manager/. "$CODEX_HOME/skills/ming-skill-source-manager/"
-python3 "$CODEX_HOME/skills/ming-skill-source-manager/scripts/manage_sources.py" --help
+# cc-switch 管理的机器应安装到源目录，再通过 cc-switch 部署。
+# 如目录已经存在，请先备份、比较，保留自定义内容。
+mkdir -p ~/.cc-switch/skills/ming-skill-manager
+cp -R skills/ming-skill-manager/. ~/.cc-switch/skills/ming-skill-manager/
+python3 ~/.cc-switch/skills/ming-skill-manager/scripts/manage_sources.py --help
 ```
 
 安装后可在 Codex 中这样引用：
 
 ```md
-[$ming-skill-source-manager](./skills/ming-skill-source-manager/SKILL.md)
+[$ming-skill-manager](./skills/ming-skill-manager/SKILL.md)
 ```
 
 如果仓库发布到 GitHub，也可以用 Codex 的 skill installer 按路径安装：
@@ -157,7 +157,7 @@ python3 "$CODEX_HOME/skills/ming-skill-source-manager/scripts/manage_sources.py"
 ```bash
 python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
   --repo <owner>/<repo> \
-  --path skills/ming-skill-source-manager
+  --path skills/ming-skill-manager
 ```
 
 ## 调试
@@ -185,20 +185,20 @@ xcodebuild test \
 验证辅助脚本：
 
 ```bash
-python3 -m py_compile skills/ming-skill-source-manager/scripts/manage_sources.py
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py --help
+python3 -m py_compile skills/ming-skill-manager/scripts/manage_sources.py
+python3 skills/ming-skill-manager/scripts/manage_sources.py --help
 ```
 
 只读审计，不写入文件：
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit --skills-root ~/.codex/skills
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit --skills-root ~/.codex/skills
 ```
 
 只有在明确要写入时，才补齐缺失的 `SOURCE.md`：
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit \
   --skills-root ~/.codex/skills \
   --include-system \
   --write \
@@ -208,7 +208,7 @@ python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
 只有在明确要联网搜索未知来源时，才启用 GitHub 搜索：
 
 ```bash
-python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
+python3 skills/ming-skill-manager/scripts/manage_sources.py audit \
   --skills-root ~/.codex/skills \
   --include-system \
   --github-search-unknown
@@ -222,3 +222,22 @@ python3 skills/ming-skill-source-manager/scripts/manage_sources.py audit \
 - Xcode 项目里的产品名当前为 `skillManger`。
 - MVP 范围聚焦本地 Skill 库管理和聊天交接，不包含 marketplace 发布或完整 `SKILL.md` 编辑器。
 - 当前仓库尚未发布 license 文件。
+
+## 灵动岛 CLI 与统一 Agent Skill
+
+菜单栏新增「安装 CLI 命令…」和「复制 Agent Skill 安装提示词」。CLI 安装到 `~/.local/bin/skill-manager-notes`；请确保该目录在 PATH 中，并保留 App 安装位置。
+
+App 内置完整的 `skills/ming-skill-manager/`，将灵动岛笔记、暂存文件、面板控制与原 ming-skill-source-manager 的来源登记、审计、未知来源查询合为一个 Skill。原独立目录保留兼容。cc-switch 用户应安装到 `~/.cc-switch/skills/ming-skill-manager/`，再通过 cc-switch 部署；必须完整复制 scripts 和 references。
+
+CLI 仅依赖 Python 3 标准库。App 未运行时会自动启动，再通过仅当前用户可访问的 Unix socket 操作实时数据，避免命令行和编辑器同时写存储导致覆盖。`--no-launch` 要求 App 已启动，`--json` 输出结构化结果。
+
+```sh
+skill-manager-notes list --json
+skill-manager-notes get active --json
+skill-manager-notes add --text '# 会议纪要' --select --json
+skill-manager-notes append '<笔记 UUID>' --text '- [ ] 跟进发布' --json
+skill-manager-notes shelf add /absolute/path/report.pdf --json
+skill-manager-notes panel open --json
+```
+
+修改或删除前先读取笔记，优先使用稳定的 UUID。连接中断后先检查结果再决定是否重试写入，避免重复追加。暂存区移除或清空只移除引用，不删除原文件。来源审计功能无需启动 App，可独立使用 Skill 内的 Python 脚本。

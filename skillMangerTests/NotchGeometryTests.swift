@@ -28,6 +28,24 @@ final class NotchGeometryTests: XCTestCase {
         )
     }
 
+    func testFractionalActivationBoundsEncloseBothNotchEdges() {
+        let screen = NSRect(x: -1512.5, y: 0.25, width: 1512, height: 982)
+        let layout = NotchLayout(
+            notchSize: NSSize(width: 209.5, height: 32),
+            compactSize: NSSize(width: 204, height: 34.5),
+            expandedSize: NSSize(width: 760, height: 620),
+            compactTopOffset: 0, expandedTopOffset: 6
+        )
+        let frame = NotchGeometry.activationFrame(for: layout, in: screen)
+        XCTAssertEqual(frame.minX, floor(frame.minX))
+        XCTAssertEqual(frame.minY, floor(frame.minY))
+        XCTAssertEqual(frame.width, ceil(frame.width))
+        XCTAssertEqual(frame.height, ceil(frame.height))
+        XCTAssertLessThanOrEqual(frame.minX, screen.midX - layout.notchSize.width / 2)
+        XCTAssertGreaterThanOrEqual(frame.maxX, screen.midX + layout.notchSize.width / 2)
+        XCTAssertGreaterThanOrEqual(frame.maxY, screen.maxY)
+    }
+
     func testExpandedSizeUsesSavedPreferenceWithinScreenBounds() {
         let screenFrame = NSRect(x: 0, y: 0, width: 1200, height: 800)
 

@@ -59,6 +59,15 @@ struct skillMangerApp: App {
 
             Divider()
 
+            Button(languageSettings.locale.identifier.hasPrefix("zh") ? "安装 CLI 命令…" : "Install CLI Command…") {
+                NotchCommandInstaller.installCLI()
+            }
+            Button(languageSettings.locale.identifier.hasPrefix("zh") ? "复制 Agent Skill 安装提示词" : "Copy Agent Skill Prompt") {
+                NotchCommandInstaller.copySkillPrompt()
+            }
+
+            Divider()
+
             Button(L10n.string("Quit", locale: languageSettings.locale), role: .destructive) {
                 NSApp.terminate(nil)
             }
@@ -125,9 +134,18 @@ final class SkillManagerAppDelegate: NSObject, NSApplicationDelegate {
         settingsStore: SkillManagerAppState.shared.notchSettings
     )
 
+    private var commandService: NotchCommandService?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         SkillNotchPanelController.shared.showNotch()
+        let service = NotchCommandService { request in
+            try NotchCommandHandler(noteStore: SkillManagerAppState.shared.noteStore, fileShelfStore: SkillManagerAppState.shared.fileShelfStore) { action in
+                try SkillNotchPanelController.shared.performCommand(action)
+            }.handle(request)
+        }
+        do { try service.start(); commandService = service }
+        catch { NSLog("Skill Manager command service: %@", error.localizedDescription) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -135,6 +153,7 @@ final class SkillManagerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        commandService?.stop()
         SkillNotchPanelController.shared.flush()
     }
 }

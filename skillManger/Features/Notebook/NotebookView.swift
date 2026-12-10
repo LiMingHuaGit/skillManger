@@ -590,56 +590,26 @@ struct TabPagerControl: View {
     let availableWidth: CGFloat
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            WrappingHStack(
-                availableWidth: max(availableWidth - 34, 160),
-                horizontalSpacing: 6,
-                verticalSpacing: 4
-            ) {
-                ForEach(store.tabs) { tab in
-                    let isSelected = tab.id == store.activeTabID
-                    Button {
-                        rememberCurrentSelection()
-                        withAnimation(tabSwitchAnimation) {
-                            store.selectTab(tab.id)
+        HStack(alignment: .center, spacing: 6) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(store.tabs) { tab in
+                            noteTab(tab)
+                                .id(tab.id)
                         }
-                    } label: {
-                        ZStack {
-                            if isSelected {
-                                Circle()
-                                    .fill(theme.strongerFill)
-                                    .frame(width: 14, height: 14)
-                            }
-
-                            Circle()
-                                .fill(isSelected ? theme.primaryText : theme.tertiaryText)
-                                .frame(width: isSelected ? 7 : 6, height: isSelected ? 7 : 6)
-                                .shadow(color: theme.primaryText.opacity(isSelected ? 0.34 : 0), radius: 3)
-                        }
-                        .frame(width: 26, height: 24)
-                        .contentShape(Rectangle())
-                        .animation(tabSwitchAnimation, value: isSelected)
                     }
-                    .buttonStyle(TabDotButtonStyle(isSelected: isSelected))
-                    .help(store.title(for: tab.id))
-                    .accessibilityLabel(
-                        isSelected
-                            ? "Current note: \(store.title(for: tab.id))"
-                            : "Open note: \(store.title(for: tab.id))"
-                    )
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            rememberCurrentSelection()
-                            withAnimation(tabSwitchAnimation) {
-                                store.removeTab(tab.id)
-                            }
-                        } label: {
-                            Label("Delete This Note", systemImage: "trash")
-                        }
-                        .disabled(store.tabs.count <= 1)
+                    .padding(.horizontal, 2)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of: store.activeTabID) { _, id in
+                    withAnimation(tabSwitchAnimation) {
+                        proxy.scrollTo(id, anchor: .center)
                     }
                 }
+                .onAppear { proxy.scrollTo(store.activeTabID, anchor: .center) }
             }
+            .frame(height: 30)
 
             Button {
                 rememberCurrentSelection()
@@ -675,6 +645,45 @@ struct TabPagerControl: View {
         .padding(.horizontal, 2)
         .padding(.vertical, 2)
         .contentShape(Rectangle())
+    }
+
+    private func noteTab(_ tab: NoteTab) -> some View {
+        let selected = tab.id == store.activeTabID
+        return HStack(spacing: 4) {
+            Button {
+                rememberCurrentSelection()
+                store.selectTab(tab.id)
+            } label: {
+                Text(store.title(for: tab.id))
+                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 150)
+                    .padding(.leading, 10)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(store.title(for: tab.id))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+
+            Button {
+                rememberCurrentSelection()
+                store.removeTab(tab.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(width: 22, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.tabs.count <= 1)
+            .help("Delete This Note")
+            .accessibilityLabel("Delete This Note: \(store.title(for: tab.id))")
+        }
+        .foregroundStyle(selected ? theme.primaryText : theme.secondaryText)
+        .background(selected ? theme.strongerFill : theme.subtleFill, in: Capsule())
+        .overlay(Capsule().stroke(theme.border, lineWidth: selected ? 1 : 0))
     }
 
     private var tabSwitchAnimation: Animation {

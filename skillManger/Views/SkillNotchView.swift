@@ -204,7 +204,6 @@ struct SkillNotchView: View {
                     NotchSkillRow(
                         skill: skill,
                         isFavorite: store.favoriteSkillIDs.contains(skill.id),
-                        recommendation: store.recommendation(for: skill.id),
                         copyAction: { copy(skill) }
                     )
                 }
@@ -323,36 +322,14 @@ struct SkillNotchView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(theme.strongerFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-            Label(L10n.string("Recommended", locale: locale), systemImage: "sparkles")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Color.accentColor, in: Capsule())
         }
     }
 
-    @ViewBuilder
     private var summaryView: some View {
-        if let session = store.selectedCodexSession {
-            HStack(spacing: 6) {
-                CodexSessionTitleView(session: session, font: .caption.weight(.semibold), iconSize: 10)
-                Text(verbatim: "·")
-                    .font(.caption)
-                    .foregroundStyle(theme.tertiaryText)
-                Text(L10n.format("%d recommended skills", locale: locale, store.skillRecommendations.count))
-                    .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
-            }
-            .lineLimit(1)
-            .frame(maxWidth: 440, alignment: .leading)
-        } else {
-            Text(librarySummary)
+        Text(librarySummary)
             .font(.caption)
             .foregroundStyle(theme.secondaryText)
             .lineLimit(1)
-        }
     }
 
     @ViewBuilder
@@ -393,7 +370,7 @@ struct SkillNotchView: View {
     }
 
     private var filteredSkills: [Skill] {
-        store.searchResults(in: store.recommendationRankedSkills, query: searchText)
+        store.searchResults(in: store.searchableSkills, query: searchText)
     }
 
     private var effectiveColorScheme: ColorScheme {
@@ -422,7 +399,6 @@ private struct NotchSkillRow: View {
     @Environment(\.notchTheme) private var theme
     let skill: Skill
     let isFavorite: Bool
-    let recommendation: SkillRecommendation?
     let copyAction: () -> Void
 
     var body: some View {
@@ -448,32 +424,6 @@ private struct NotchSkillRow: View {
             }
 
             Spacer(minLength: 8)
-
-            if recommendation != nil {
-                Label(L10n.string("Recommended", locale: locale), systemImage: "sparkles")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .labelStyle(.titleAndIcon)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(Color.accentColor.opacity(0.90), in: Capsule())
-            }
-
-            Label(skill.origin.title(locale: locale), systemImage: skill.origin.systemImage)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(skill.origin == .selfCreated ? Color.cyan : theme.secondaryText)
-                .labelStyle(.iconOnly)
-                .padding(6)
-                .background(theme.strongerFill, in: Circle())
-                .help(skill.origin.title(locale: locale))
-
-            Label(skill.category.title(locale: locale), systemImage: skill.category.systemImage)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(theme.secondaryText)
-                .labelStyle(.iconOnly)
-                .padding(6)
-                .background(theme.strongerFill, in: Circle())
-                .help(skill.category.title(locale: locale))
 
             Button(action: copyAction) {
                 Image(systemName: "doc.on.doc")

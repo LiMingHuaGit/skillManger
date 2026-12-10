@@ -11,7 +11,6 @@ import OSLog
 
 enum LibrarySection: String, CaseIterable, Identifiable {
     case library
-    case recommendations
     case plugins
     case favorites
     case recents
@@ -22,7 +21,6 @@ enum LibrarySection: String, CaseIterable, Identifiable {
     func title(locale: Locale) -> String {
         switch self {
         case .library: L10n.string("Library", locale: locale)
-        case .recommendations: L10n.string("Recommended", locale: locale)
         case .plugins: L10n.string("Plugins", locale: locale)
         case .favorites: L10n.string("Favorites", locale: locale)
         case .recents: L10n.string("Recents", locale: locale)
@@ -33,7 +31,6 @@ enum LibrarySection: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .library: "books.vertical"
-        case .recommendations: "sparkles"
         case .plugins: "puzzlepiece.extension"
         case .favorites: "star"
         case .recents: "clock.arrow.circlepath"
@@ -149,13 +146,8 @@ struct SkillLibraryView: View {
             } else {
                 List(selection: $store.selectedSkillID) {
                     ForEach(displayedSkills) { skill in
-                        if selectedSection == .recommendations, let recommendation = store.recommendation(for: skill.id) {
-                            RecommendedSkillRowView(recommendation: recommendation, isFavorite: store.favoriteSkillIDs.contains(skill.id))
-                                .tag(skill.id)
-                        } else {
-                            SkillRowView(skill: skill, isFavorite: store.favoriteSkillIDs.contains(skill.id))
-                                .tag(skill.id)
-                        }
+                        SkillRowView(skill: skill, isFavorite: store.favoriteSkillIDs.contains(skill.id))
+                            .tag(skill.id)
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14))
@@ -239,13 +231,15 @@ struct SkillLibraryView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.tertiary)
-                    TextField(L10n.string("Search name, tag, use case, or path", locale: languageSettings.locale), text: $store.searchText)
+                    TextField(searchPlaceholder, text: $store.searchText)
                         .textFieldStyle(.plain)
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 32)
                 .background(SkillManagerTheme.quietFill, in: RoundedRectangle(cornerRadius: SkillManagerTheme.controlRadius, style: .continuous))
                     .accessibilityLabel(L10n.string("Search skills", locale: languageSettings.locale))
+
+                searchFieldMenu
 
                 Button {
                     try? store.refresh()
@@ -255,10 +249,6 @@ struct SkillLibraryView: View {
                 }
                 .buttonStyle(.bordered)
                 .help(L10n.string("Re-index", locale: languageSettings.locale))
-            }
-
-            if selectedSection == .recommendations {
-                recommendationToolbar
             }
 
             HStack(spacing: 8) {
@@ -315,68 +305,45 @@ struct SkillLibraryView: View {
         }
     }
 
-    private var emptyTitle: String {
-        if selectedSection == .recommendations {
-            return L10n.string("No recommended skills", locale: languageSettings.locale)
+    private var searchPlaceholder: String {
+        let fields = SkillSearchField.allCases.filter { store.searchFields.contains($0) }
+            .map { $0.title(locale: languageSettings.locale) }.joined(separator: " / ")
+        return languageSettings.locale.identifier.lowercased().hasPrefix("zh")
+            ? "搜索\(fields)" : "Search \(fields.lowercased())"
+    }
+
+    private var searchFieldMenu: some View {
+        Menu {
+            ForEach(SkillSearchField.allCases) { field in
+                Toggle(field.title(locale: languageSettings.locale), isOn: Binding(
+                    get: { store.searchFields.contains(field) },
+                    set: { enabled in
+                        if enabled { store.searchFields.insert(field) }
+                        else if store.searchFields.count > 1 { store.searchFields.remove(field) }
+                    }
+                ))
+                .disabled(store.searchFields.count == 1 && store.searchFields.contains(field))
+            }
+        } label: {
+            Label(
+                languageSettings.locale.identifier.lowercased().hasPrefix("zh") ? "搜索类型" : "Search fields",
+                systemImage: "line.3.horizontal.decrease"
+            )
         }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+
+    private var emptyTitle: String {
         return store.skills.isEmpty ? L10n.string("No skills indexed", locale: languageSettings.locale) : L10n.string("No matching skills", locale: languageSettings.locale)
     }
 
     private var emptyMessage: String {
-        if selectedSection == .recommendations {
-            return store.recommendationError ?? L10n.string("Pick or refresh a recent Codex chat to match it with your local skills.", locale: languageSettings.locale)
-        }
         return store.skills.isEmpty
         ? L10n.string("Add a skill root in Settings or check that local skill folders are readable.", locale: languageSettings.locale)
         : L10n.string("Try another search term or switch filters.", locale: languageSettings.locale)
     }
 
-    private var recommendationToolbar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Label(L10n.string("Recommended from Codex", locale: languageSettings.locale), systemImage: "sparkles")
-                    .font(.subheadline.weight(.semibold))
-
-                Picker(L10n.string("Codex chat", locale: languageSettings.locale), selection: $store.selectedCodexSessionID) {
-                    ForEach(store.codexSessions) { session in
-                        Text(session.displayTitle)
-                            .lineLimit(1)
-                            .tag(Optional(session.id))
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 360)
-
-                Button {
-                    store.refreshRecommendations()
-                } label: {
-                    Label(L10n.string("Refresh recommendations", locale: languageSettings.locale), systemImage: "wand.and.sparkles")
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let session = store.selectedCodexSession {
-                HStack(spacing: 6) {
-                    CodexSessionTitleView(session: session)
-                    Text(L10n.format("%d recommended skills", locale: languageSettings.locale, store.skillRecommendations.count))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-            } else if let recommendationError = store.recommendationError {
-                Text(recommendationError)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .lineLimit(2)
-            }
-        }
-        .padding(12)
-        .background(SkillManagerTheme.accentSoft, in: RoundedRectangle(cornerRadius: SkillManagerTheme.controlRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: SkillManagerTheme.controlRadius, style: .continuous)
-                .stroke(SkillManagerTheme.accent.opacity(0.16))
-        }
-    }
 
     private var sidebarHeader: some View {
         HStack(spacing: 10) {
@@ -425,7 +392,6 @@ struct SkillLibraryView: View {
     private func sidebarCount(for section: LibrarySection) -> Int? {
         switch section {
         case .library: store.standaloneSkills.count
-        case .recommendations: store.skillRecommendations.count
         case .plugins: store.pluginPackages.count
         case .favorites: store.favoriteSkillIDs.count
         case .recents: store.recentSkillIDs.count
@@ -450,7 +416,6 @@ struct SkillLibraryView: View {
     private func applySection(_ section: LibrarySection) {
         switch section {
         case .library: store.selectedFilter = .all
-        case .recommendations: store.selectedFilter = .recommended
         case .plugins: store.selectedFilter = .all
         case .favorites: store.selectedFilter = .favorites
         case .recents: store.selectedFilter = .recent
@@ -460,7 +425,6 @@ struct SkillLibraryView: View {
 
     private func section(for filter: SkillLibraryFilter) -> LibrarySection {
         switch filter {
-        case .recommended: .recommendations
         case .favorites: .favorites
         case .recent: .recents
         default: .library
@@ -481,12 +445,7 @@ struct SkillLibraryView: View {
 
     private var displayedSkills: [Skill] {
         let startedAt = PerformanceDiagnostics.start()
-        let result: [Skill] = switch selectedSection {
-        case .recommendations:
-            filtered(store.recommendationRankedSkills)
-        default:
-            store.visibleSkills
-        }
+        let result = store.visibleSkills
         PerformanceDiagnostics.finish(
             "displayed_skills",
             startedAt: startedAt,
@@ -515,10 +474,6 @@ struct SkillLibraryView: View {
             slowThresholdMS: 12
         )
         return result
-    }
-
-    private func filtered(_ skills: [Skill]) -> [Skill] {
-        store.searchResults(in: skills.filter { store.matchesActiveFilters($0) })
     }
 
     private var categoryPickerTitle: String {

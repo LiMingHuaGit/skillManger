@@ -67,6 +67,7 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
     private var isApplyingExpandedFrame = false
     private var isResizingExpandedPanel = false
     private var isShortcutPresentationPinned = false
+    private var presentationGeneration = 0
 
     init(appState: SkillManagerAppState) {
         self.appState = appState
@@ -85,6 +86,7 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
         mousePollingTimer?.invalidate()
         if let globalMouseDownMonitor { NSEvent.removeMonitor(globalMouseDownMonitor) }
         NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 
     func showNotch() {
@@ -103,6 +105,7 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
     }
 
     func hideNotch() {
+        presentationGeneration += 1
         cancelPendingTransitions()
         compactPanel.orderOut(nil)
         expandedPanel.orderOut(nil)
@@ -110,6 +113,8 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
 
     func expand(animated: Bool = true, activate: Bool = false, pinsUntilShortcut: Bool = false) {
         cancelPendingTransitions()
+        presentationGeneration += 1
+        let generation = presentationGeneration
         isShortcutPresentationPinned = pinsUntilShortcut
         let layout = currentLayout()
         updateState(for: layout)
@@ -135,7 +140,8 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
 
         if activate, appState.notchNavigation.selection == .notes {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self] in
-                guard let self, self.notchState.isExpanded else { return }
+                guard let self, self.presentationGeneration == generation,
+                      self.notchState.isExpanded, self.expandedPanel.isVisible else { return }
                 self.appState.editorInteractionState.requestFocus(searchingIn: self.expandedHost)
             }
         }
@@ -143,6 +149,8 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
 
     func collapse(animated: Bool = true) {
         guard notchState.isExpanded else { return }
+        presentationGeneration += 1
+        let generation = presentationGeneration
         cancelPendingTransitions()
         isShortcutPresentationPinned = false
         rememberEditorSelection()
@@ -157,7 +165,8 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
 
         let delay = animated ? 0.17 : 0
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, !self.notchState.isExpanded else { return }
+            guard let self, self.presentationGeneration == generation,
+                  !self.notchState.isExpanded else { return }
             self.presentationScreen = nil
             let layout = self.currentLayout()
             self.expandedPanel.orderOut(nil)
@@ -165,6 +174,16 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
             self.compactPanel.setFrame(self.compactFrame(for: layout), display: true)
             self.compactPanel.orderFrontRegardless()
         }
+    }
+
+    func performCommand(_ action: String) throws -> Bool {
+        switch action {
+        case "open": expand(animated: true, activate: true, pinsUntilShortcut: true)
+        case "close": collapse(animated: true)
+        case "toggle": toggleFromShortcut()
+        default: throw commandError("Unknown panel action")
+        }
+        return notchState.isExpanded
     }
 
     func createNote() {
@@ -456,12 +475,28 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
     }
 
     private func observeScreenChanges() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(activeSpaceChanged),
+            name: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screenParametersChanged),
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+    }
+
+    @objc private func activeSpaceChanged() {
+        // Discard callbacks from the old Space before another presentation opens.
+        guard compactPanel.isVisible || expandedPanel.isVisible else { return }
+        if notchState.isExpanded {
+            collapse(animated: false)
+        } else {
+            cancelPendingTransitions()
+        }
     }
 
     @objc private func screenParametersChanged() {
