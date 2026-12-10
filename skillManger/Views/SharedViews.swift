@@ -8,14 +8,16 @@
 import SwiftUI
 
 enum SkillManagerTheme {
-    static let accent = Color(red: 0.08, green: 0.48, blue: 0.45)
+    static let primary = Color(red: 20 / 255, green: 33 / 255, blue: 61 / 255) // #14213D
+    static let secondary = Color(red: 244 / 255, green: 237 / 255, blue: 224 / 255) // #F4EDE0
+    static let accent = Color(red: 255 / 255, green: 107 / 255, blue: 91 / 255) // #FF6B5B
     static let accentSoft = accent.opacity(0.12)
-    static let canvas = Color(nsColor: .windowBackgroundColor)
-    static let surface = Color(nsColor: .controlBackgroundColor)
-    static let elevatedSurface = Color(nsColor: .textBackgroundColor)
-    static let subtleBorder = Color.primary.opacity(0.08)
-    static let quietFill = Color.primary.opacity(0.055)
-    static let selectionFill = accent.opacity(0.13)
+    static let canvas = secondary
+    static let surface = Color(red: 249 / 255, green: 245 / 255, blue: 238 / 255)
+    static let elevatedSurface = Color(red: 253 / 255, green: 251 / 255, blue: 247 / 255)
+    static let subtleBorder = primary.opacity(0.10)
+    static let quietFill = primary.opacity(0.055)
+    static let selectionFill = accent.opacity(0.16)
 
     static let panelRadius: CGFloat = 8
     static let controlRadius: CGFloat = 7

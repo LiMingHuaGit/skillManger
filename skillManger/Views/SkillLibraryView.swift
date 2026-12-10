@@ -58,7 +58,7 @@ struct SkillLibraryView: View {
                         HStack(spacing: 10) {
                             Image(systemName: section.systemImage)
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(selectedSection == section ? SkillManagerTheme.accent : Color.secondary)
+                                .foregroundStyle(selectedSection == section ? SkillManagerTheme.accent : SkillManagerTheme.secondary.opacity(0.70))
                                 .frame(width: 18)
                             Text(section.title(locale: languageSettings.locale))
                                 .font(.callout.weight(selectedSection == section ? .semibold : .regular))
@@ -66,17 +66,20 @@ struct SkillLibraryView: View {
                             if let count = sidebarCount(for: section) {
                                 Text("\(count)")
                                     .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(SkillManagerTheme.secondary.opacity(0.60))
                             }
                         }
                         .padding(.vertical, 3)
+                        .listRowBackground(selectedSection == section ? SkillManagerTheme.secondary.opacity(0.10) : Color.clear)
                             .tag(section)
                     }
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
             }
-            .background(.thinMaterial)
+            .foregroundStyle(SkillManagerTheme.secondary)
+            .background(SkillManagerTheme.primary)
+            .environment(\.colorScheme, .dark)
             .frame(minWidth: 190)
         } content: {
             if selectedSection == .settings {
@@ -101,9 +104,13 @@ struct SkillLibraryView: View {
                     SkillDetailView(store: store, skill: selectedDisplayedSkill)
                 }
             }
+            .background(SkillManagerTheme.canvas)
             .id(detailIdentity)
             .transition(.opacity.combined(with: .move(edge: .trailing)))
         }
+        .foregroundStyle(SkillManagerTheme.primary)
+        .background(SkillManagerTheme.canvas)
+        .preferredColorScheme(.light)
         .tint(SkillManagerTheme.accent)
         .animation(interfaceAnimation, value: detailIdentity)
         .onChange(of: selectedSection) { _, newValue in
@@ -349,7 +356,7 @@ struct SkillLibraryView: View {
         HStack(spacing: 10) {
             Image(systemName: "sparkle.magnifyingglass")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(SkillManagerTheme.primary)
                 .frame(width: 30, height: 30)
                 .background(SkillManagerTheme.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
@@ -358,7 +365,7 @@ struct SkillLibraryView: View {
                     .font(.system(.body, design: .rounded, weight: .semibold))
                 Text(libraryInventoryText)
                     .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SkillManagerTheme.secondary.opacity(0.65))
             }
             Spacer(minLength: 0)
         }

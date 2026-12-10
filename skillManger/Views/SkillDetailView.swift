@@ -167,6 +167,7 @@ struct SkillDetailView: View {
                     Label("Copy prompt", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(SkillManagerTheme.primary)
                 .tint(SkillManagerTheme.accent)
 
                 Button {

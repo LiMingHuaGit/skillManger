@@ -155,6 +155,7 @@ struct SettingsView: View {
                     Label("Re-index", systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(SkillManagerTheme.primary)
                 .tint(SkillManagerTheme.accent)
             }
 
