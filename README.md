@@ -27,7 +27,7 @@ Four small workflows make Skill Manager useful during an AI-assisted task: find 
 - Opens a notch-style workspace for skill management, quick notes, and a drag-friendly file staging shelf.
 - Indexes local Codex skill roots, system skills, project skills, and plugin-provided skills.
 - Shows a focused library with search, source badges, categories, health states, favorites, and recents.
-- Opens a detail view with the skill description, provenance, tags, source path, duplicate information, and a useful excerpt.
+- Opens a detail view with the skill description, provenance, tags, source path, duplicate information, and a useful excerpt. Open the skill folder or SKILL.md with Finder, VS Code, or Sublime Text; unavailable editors are disabled.
 - Copies platform-aware references such as Codex Markdown mentions, instruction blocks, Claude prompts, ChatGPT prompts, Cursor prompts, plain text, and custom templates.
 
 ## Why it exists

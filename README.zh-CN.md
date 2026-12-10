@@ -241,3 +241,5 @@ skill-manager-notes panel open --json
 ```
 
 修改或删除前先读取笔记，优先使用稳定的 UUID。连接中断后先检查结果再决定是否重试写入，避免重复追加。暂存区移除或清空只移除引用，不删除原文件。来源审计功能无需启动 App，可独立使用 Skill 内的 Python 脚本。
+
+主页面采用深蓝底和白色正文，米白用于次级细节、珊瑚色用于强调。Skill 详情中可选择 Finder、VS Code 或 Sublime Text 打开目录或 SKILL.md；未安装的编辑器入口会禁用。

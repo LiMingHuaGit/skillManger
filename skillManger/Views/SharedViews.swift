@@ -12,11 +12,11 @@ enum SkillManagerTheme {
     static let secondary = Color(red: 244 / 255, green: 237 / 255, blue: 224 / 255) // #F4EDE0
     static let accent = Color(red: 255 / 255, green: 107 / 255, blue: 91 / 255) // #FF6B5B
     static let accentSoft = accent.opacity(0.12)
-    static let canvas = secondary
-    static let surface = Color(red: 249 / 255, green: 245 / 255, blue: 238 / 255)
-    static let elevatedSurface = Color(red: 253 / 255, green: 251 / 255, blue: 247 / 255)
-    static let subtleBorder = primary.opacity(0.10)
-    static let quietFill = primary.opacity(0.055)
+    static let canvas = primary
+    static let surface = Color(red: 27 / 255, green: 43 / 255, blue: 75 / 255)
+    static let elevatedSurface = Color(red: 34 / 255, green: 51 / 255, blue: 83 / 255)
+    static let subtleBorder = secondary.opacity(0.14)
+    static let quietFill = secondary.opacity(0.07)
     static let selectionFill = accent.opacity(0.16)
 
     static let panelRadius: CGFloat = 8

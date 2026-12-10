@@ -56,7 +56,7 @@ struct SkillDetailView: View {
                 )
             case .error(let message):
                 Alert(
-                    title: Text(deletionFailedTitle),
+                    title: Text(locale.identifier.lowercased().hasPrefix("zh") ? "操作失败" : "Operation failed"),
                     message: Text(message),
                     dismissButton: .default(Text(confirmButtonTitle))
                 )
@@ -123,6 +123,40 @@ struct SkillDetailView: View {
                     }
                 }
             }
+            externalOpenControls(for: skill)
+        }
+    }
+
+    private func externalOpenControls(for skill: Skill) -> some View {
+        HStack(spacing: 8) {
+            ForEach(SkillExternalApplication.allCases) { app in
+                Menu {
+                    Button(locale.identifier.lowercased().hasPrefix("zh") ? "打开 Skill 目录" : "Open Skill Folder") {
+                        open(skill, in: app, directory: true)
+                    }
+                    Button(app == .finder
+                           ? (locale.identifier.lowercased().hasPrefix("zh") ? "在 Finder 中显示 SKILL.md" : "Reveal SKILL.md in Finder")
+                           : (locale.identifier.lowercased().hasPrefix("zh") ? "编辑 SKILL.md" : "Edit SKILL.md")) {
+                        open(skill, in: app, directory: false)
+                    }
+                } label: {
+                    Label(app.title, systemImage: app.systemImage)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(app != .finder && app.applicationURL == nil)
+                .help(app.applicationURL == nil && app != .finder
+                      ? (locale.identifier.lowercased().hasPrefix("zh") ? "未安装 \(app.title)" : "\(app.title) is not installed")
+                      : (locale.identifier.lowercased().hasPrefix("zh") ? "使用 \(app.title) 打开" : "Open with \(app.title)"))
+            }
+        }
+        .controlSize(.small)
+    }
+
+    private func open(_ skill: Skill, in app: SkillExternalApplication, directory: Bool) {
+        Task { @MainActor in
+            do { try await app.open(skill, directory: directory) }
+            catch { activeAlert = .error(error.localizedDescription) }
         }
     }
 

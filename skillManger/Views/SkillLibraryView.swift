@@ -77,7 +77,7 @@ struct SkillLibraryView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
             }
-            .foregroundStyle(SkillManagerTheme.secondary)
+            .foregroundStyle(.white)
             .background(SkillManagerTheme.primary)
             .environment(\.colorScheme, .dark)
             .frame(minWidth: 190)
@@ -108,9 +108,9 @@ struct SkillLibraryView: View {
             .id(detailIdentity)
             .transition(.opacity.combined(with: .move(edge: .trailing)))
         }
-        .foregroundStyle(SkillManagerTheme.primary)
+        .foregroundStyle(.white)
         .background(SkillManagerTheme.canvas)
-        .preferredColorScheme(.light)
+        .preferredColorScheme(.dark)
         .tint(SkillManagerTheme.accent)
         .animation(interfaceAnimation, value: detailIdentity)
         .onChange(of: selectedSection) { _, newValue in
