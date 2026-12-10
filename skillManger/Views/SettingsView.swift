@@ -20,10 +20,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .top, spacing: 16) {
-                    languageSection.frame(maxWidth: .infinity)
-                    launchSection.frame(maxWidth: .infinity)
-                }
+                generalSection
                 notchSection
                 rootsSection
                 templatesSection
@@ -32,7 +29,6 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(SkillManagerTheme.canvas)
-        .navigationTitle("Settings")
     }
 
     private var notchSection: some View {
@@ -92,35 +88,40 @@ struct SettingsView: View {
         .panelSurface(emphasized: true)
     }
 
-    private var languageSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PanelSectionTitle(title: "Language", systemImage: "globe")
+    private var generalSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            PanelSectionTitle(
+                title: locale.identifier.lowercased().hasPrefix("zh") ? "通用" : "General",
+                systemImage: "slider.horizontal.3"
+            )
 
-            Picker("App language", selection: $languageSettings.selection) {
-                ForEach(AppLanguage.allCases) { language in
-                    Text(L10n.string(language.displayNameKey, locale: locale)).tag(language)
+            HStack(spacing: 20) {
+                Label(L10n.string("App language", locale: locale), systemImage: "globe")
+                    .font(.callout.weight(.medium))
+                Spacer(minLength: 16)
+                Picker("App language", selection: $languageSettings.selection) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(L10n.string(language.displayNameKey, locale: locale)).tag(language)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 340)
             }
-            .pickerStyle(.segmented)
-
             Text("Language changes apply immediately in the app. The Dock name follows this choice the next time the app launches.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-        }
-        .padding(16)
-        .panelSurface(emphasized: true)
-    }
 
-    private var launchSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PanelSectionTitle(title: L10n.string("Launch", locale: locale), systemImage: "power")
+            Divider()
 
             Toggle(isOn: Binding(
                 get: { launchAtLoginSettings.isEnabled },
                 set: { launchAtLoginSettings.setEnabled($0) }
             )) {
                 Label(L10n.string("Launch at Login", locale: locale), systemImage: "power")
+                    .font(.callout.weight(.medium))
             }
+            .toggleStyle(.switch)
 
             if launchAtLoginSettings.needsApproval {
                 Text(L10n.string("Launch at login may need approval in System Settings.", locale: locale))
