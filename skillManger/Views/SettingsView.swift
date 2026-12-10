@@ -20,14 +20,15 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                languageSection
-                launchSection
+                HStack(alignment: .top, spacing: 16) {
+                    languageSection.frame(maxWidth: .infinity)
+                    launchSection.frame(maxWidth: .infinity)
+                }
                 notchSection
                 rootsSection
                 templatesSection
             }
             .padding(28)
-            .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(SkillManagerTheme.canvas)

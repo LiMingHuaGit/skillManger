@@ -49,64 +49,40 @@ struct SkillLibraryView: View {
     @State private var selectedPluginID: PluginPackage.ID?
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 0) {
-                sidebarHeader
-
-                List(selection: $selectedSection) {
-                    ForEach(LibrarySection.allCases) { section in
-                        HStack(spacing: 10) {
-                            Image(systemName: section.systemImage)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(selectedSection == section ? SkillManagerTheme.accent : SkillManagerTheme.secondary.opacity(0.70))
-                                .frame(width: 18)
-                            Text(section.title(locale: languageSettings.locale))
-                                .font(.callout.weight(selectedSection == section ? .semibold : .regular))
-                            Spacer()
-                            if let count = sidebarCount(for: section) {
-                                Text("\(count)")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(SkillManagerTheme.secondary.opacity(0.60))
-                            }
-                        }
-                        .padding(.vertical, 3)
-                        .listRowBackground(selectedSection == section ? SkillManagerTheme.secondary.opacity(0.10) : Color.clear)
-                            .tag(section)
-                    }
-                }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-            }
-            .foregroundStyle(.white)
-            .background(SkillManagerTheme.primary)
-            .environment(\.colorScheme, .dark)
-            .frame(minWidth: 190)
-        } content: {
+        Group {
             if selectedSection == .settings {
-                SettingsView(
-                    store: store,
-                    languageSettings: languageSettings,
-                    launchAtLoginSettings: launchAtLoginSettings,
-                    notchSettings: notchSettings
-                )
-            } else if selectedSection == .plugins {
-                pluginList
+                NavigationSplitView {
+                    sidebar
+                } detail: {
+                    SettingsView(
+                        store: store,
+                        languageSettings: languageSettings,
+                        launchAtLoginSettings: launchAtLoginSettings,
+                        notchSettings: notchSettings
+                    )
+                }
             } else {
-                skillList
-            }
-        } detail: {
-            Group {
-                if selectedSection == .settings {
-                    EmptyStateView(title: L10n.string("Settings", locale: languageSettings.locale), message: L10n.string("Manage roots, templates, and indexing from the middle panel.", locale: languageSettings.locale), systemImage: "gearshape")
-                } else if selectedSection == .plugins {
-                    PluginDetailView(store: store, package: selectedPlugin)
-                } else {
-                    SkillDetailView(store: store, skill: selectedDisplayedSkill)
+                NavigationSplitView {
+                    sidebar
+                } content: {
+                    if selectedSection == .plugins {
+                        pluginList
+                    } else {
+                        skillList
+                    }
+                } detail: {
+                    Group {
+                        if selectedSection == .plugins {
+                            PluginDetailView(store: store, package: selectedPlugin)
+                        } else {
+                            SkillDetailView(store: store, skill: selectedDisplayedSkill)
+                        }
+                    }
+                    .background(SkillManagerTheme.canvas)
+                    .id(detailIdentity)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
-            .background(SkillManagerTheme.canvas)
-            .id(detailIdentity)
-            .transition(.opacity.combined(with: .move(edge: .trailing)))
         }
         .foregroundStyle(.white)
         .background(SkillManagerTheme.canvas)
@@ -133,7 +109,41 @@ struct SkillLibraryView: View {
             PerformanceDiagnostics.library.info("skill_selection_changed has_selection=\(newValue != nil) skills=\(store.skills.count)")
             logNextMainQueueTurn(operation: "skill_selection_settled", startedAt: startedAt, details: "has_selection=\(newValue != nil)")
         }
-        .background(LibrarySplitViewAutosaveBridge())
+        .background(LibrarySplitViewAutosaveBridge().id(selectedSection == .settings))
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 0) {
+            sidebarHeader
+
+            List(selection: $selectedSection) {
+                ForEach(LibrarySection.allCases) { section in
+                    HStack(spacing: 10) {
+                        Image(systemName: section.systemImage)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(selectedSection == section ? SkillManagerTheme.accent : SkillManagerTheme.secondary.opacity(0.70))
+                            .frame(width: 18)
+                        Text(section.title(locale: languageSettings.locale))
+                            .font(.callout.weight(selectedSection == section ? .semibold : .regular))
+                        Spacer()
+                        if let count = sidebarCount(for: section) {
+                            Text("\(count)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(SkillManagerTheme.secondary.opacity(0.60))
+                        }
+                    }
+                    .padding(.vertical, 3)
+                    .listRowBackground(selectedSection == section ? SkillManagerTheme.secondary.opacity(0.10) : Color.clear)
+                    .tag(section)
+                }
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+        }
+        .foregroundStyle(.white)
+        .background(SkillManagerTheme.primary)
+        .environment(\.colorScheme, .dark)
+        .frame(minWidth: 190)
     }
 
     private var skillList: some View {
@@ -580,7 +590,7 @@ private final class LibrarySplitViewAutosaveView: NSView {
             guard let contentView = window?.contentView else { return }
             let splitViews = Self.findSplitViews(in: contentView)
             for (index, splitView) in splitViews.enumerated() where splitView.autosaveName == nil {
-                splitView.autosaveName = "\(Self.autosaveName).\(index)"
+                splitView.autosaveName = "\(Self.autosaveName).\(splitView.subviews.count).\(index)"
             }
             isConfigured = splitViews.isEmpty == false
         }

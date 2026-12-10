@@ -33,7 +33,7 @@ struct ContentView: View {
             notchSettings: notchSettings
         )
             .environment(\.locale, languageSettings.locale)
-            .frame(minWidth: 1120, minHeight: 720)
+            .frame(width: 1120, height: 720)
     }
 }
 

@@ -217,7 +217,7 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
         if libraryWindowController == nil {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 1120, height: 720),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
@@ -232,7 +232,14 @@ final class SkillNotchPanelController: NSObject, NSWindowDelegate {
                     launchAtLoginSettings: appState.launchAtLoginSettings
                 )
             )
-            if !window.setFrameUsingName(Self.libraryWindowAutosaveName) { window.center() }
+            let restoredPosition = window.setFrameUsingName(Self.libraryWindowAutosaveName)
+            let fixedContentSize = NSSize(width: 1120, height: 720)
+            window.setContentSize(fixedContentSize)
+            window.contentMinSize = fixedContentSize
+            window.contentMaxSize = fixedContentSize
+            window.collectionBehavior.insert(.fullScreenNone)
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
+            if !restoredPosition { window.center() }
             window.setFrameAutosaveName(Self.libraryWindowAutosaveName)
             libraryWindowController = NSWindowController(window: window)
         }
